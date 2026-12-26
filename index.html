@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flip 7 scorekeeper</title>
+<meta name="claude:search" content="A phone-first score tracker for the card game Flip 7. Enter player names, type each round's scores, mark busts, and tap +15 or -15 for a Flip 7 bonus. Players can join or leave mid-game. Shows running totals, a round-by-round table, warnings when someone nears 200, and the winner. Deep teal with white player cards and yellow accents. Also: score sheet, score pad, scoreboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#075e63;--deep:#04474b;--card:#fff;--ink:#0b2f32;--soft:#4c6769;--line:#c9dadb;--sun:#ffd03b;--red:#c9302c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#04383c;--deep:#022629;--card:#0c4d52;--ink:#f2fbfb;--soft:#b3cfd1;--line:#397277;--red:#ff9a8f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#04383c;--deep:#022629;--card:#0c4d52;--ink:#f2fbfb;--soft:#b3cfd1;--line:#397277;--red:#ff9a8f}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:#fff;font:600 16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:auto;padding:16px 16px 110px}
+h1,h2,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:23px;margin:26px 0 10px}
+p{margin:6px 0}
+button,input{font:inherit;min-height:44px;border-radius:10px;touch-action:manipulation}
+button{border:2px solid var(--line);background:transparent;color:var(--ink);font-weight:800;padding:0 12px;cursor:pointer}
+input{width:100%;font-size:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+::placeholder{color:var(--soft);opacity:1}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.on-bg{color:#fff;border-color:#ffffff80}
+.main{background:var(--sun);border-color:var(--sun);color:#0b2f32;font-size:18px;min-height:54px;width:100%}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.card{background:var(--card);color:var(--ink);border-radius:16px;padding:14px;margin-bottom:12px}
+.name-row{display:flex;gap:8px;margin-bottom:8px}.name-row button{flex:none;width:48px;padding:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+#alerts{background:var(--sun);color:#0b2f32;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-weight:800}
+#alerts p{margin:3px 0}
+.top{display:flex;align-items:baseline;gap:10px}.top b{flex:1;font-size:19px;font-weight:800;overflow-wrap:anywhere}
+.top .num{font-size:32px}.top small{color:var(--soft);font-size:14px}
+.bar{height:8px;border-radius:9px;background:var(--line);margin:6px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;background:#118d92}.near .bar i{background:var(--sun)}
+.near{box-shadow:0 0 0 4px var(--sun)}
+.ctl{display:grid;grid-template-columns:minmax(64px,1fr) auto auto auto;gap:6px}
+.ctl button{padding:0 14px}.ctl input{text-align:center;padding:0 4px}
+button[aria-pressed=true]{background:#118d92;border-color:#118d92;color:#fff}
+button.bad[aria-pressed=true]{background:#b92925;border-color:#b92925}
+footer{position:fixed;inset:auto 0 0;background:var(--deep);padding:10px 16px max(10px,env(safe-area-inset-bottom))}
+footer div{max-width:588px;margin:auto;display:flex;gap:8px}
+#msg{display:block;max-width:588px;margin:0 auto 6px;color:var(--sun)}#msg:empty{display:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-size:14px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+td small{color:var(--soft);display:block;font-size:13px}tr:last-child td{border:0}
+td button{padding:0 10px}
+#win{background:var(--sun);color:#0b2f32;border-radius:18px;padding:22px 18px;margin-bottom:14px}
+#win h1{font-size:44px;overflow-wrap:anywhere}#win ol{padding-left:24px;font-size:18px}
+#win button{background:#0b2f32;color:#fff;border-color:#0b2f32;width:100%}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(340px,90vw);padding:18px}
+dialog::backdrop{background:#0009}dialog>button,#sure button,#join button{width:100%;margin-top:10px}
+.who{display:flex;align-items:center;gap:8px;margin-top:8px}.who span{flex:1;overflow-wrap:anywhere}
+#join .two{grid-template-columns:2fr 1fr;margin:12px 0 0}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#075e63">
+</head>
+<body>
+<main>
+<section id="setup">
+  <header><h1>Flip 7 scorekeeper</h1></header>
+  <form id="form" class="card">
+    <h2 style="margin-top:0">Who’s playing?</h2>
+    <div id="names"></div>
+    <button type="button" id="add">Add player</button>
+    <div class="two">
+      <label>Points to win<input id="target" inputmode="numeric"></label>
+      <label>Warn within<input id="warn" inputmode="numeric"></label>
+    </div>
+    <p id="err" role="alert" style="color:var(--red)"></p>
+    <button class="main">Start game</button>
+  </form>
+</section>
+
+<section id="game" hidden>
+  <header><h1 id="title"></h1><button class="on-bg" id="menu">Menu</button></header>
+  <div id="win" hidden></div>
+  <div id="alerts" role="status" hidden></div>
+  <div id="cards"></div>
+  <div id="history"><h2>Round by round</h2><div class="card scroll"><table id="table"></table></div></div>
+</section>
+</main>
+<footer id="foot" hidden><span id="msg" role="alert"></span><div><button class="on-bg" id="cancel">Cancel</button><button class="main" id="save"></button></div></footer>
+<dialog id="dlg">
+  <h2 style="margin:0">Game menu</h2>
+  <div id="people"><div id="who"></div>
+  <form id="join"><div class="two"><label>New player<input id="jname" maxlength="18" autocomplete="off" autocapitalize="words"></label><label>Starts on<input id="jpts" inputmode="numeric" value="0"></label></div><p id="jerr" role="alert" style="color:var(--red)"></p><button>Add to game</button></form></div>
+  <button id="undo">Undo last round</button>
+  <button id="fresh">New game</button>
+  <div id="sure" hidden><p>This clears every score in the current game.</p><button id="yes" class="main">Clear scores and start over</button></div>
+  <button id="close">Close</button>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='flip7-game-v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const blank=()=>({cells:{},bonus:null});
+// One round: cells[playerIndex]={v:'34',bust:false}; bonus={p:playerIndex,n:15|-15} (at most one Flip 7 per round)
+let S={phase:'setup',names:['',''],target:200,warn:40,rounds:[],draft:blank(),edit:null,stash:null,out:{},start:{}};
+
+const parse=v=>/^-?\d+$/.test(v??'')?+v:null;
+const points=(r,p)=>{const c=r.cells[p]||{};return (c.bust?0:Math.max(0,parse(c.v)??0))+(r.bonus?.p===p?r.bonus.n:0)};
+// House rule: a running total never drops below zero. start[p] = points a late joiner began on.
+const total=(p,rounds=S.rounds)=>rounds.reduce((t,r)=>Math.max(0,t+points(r,p)),S.start[p]||0);
+const before=()=>S.rounds.filter((_,i)=>i!==S.edit);
+const after=()=>S.edit===null?[...S.rounds,S.draft]:S.rounds.map((r,i)=>i===S.edit?S.draft:r);
+const active=()=>S.names.flatMap((_,p)=>S.out[p]?[]:[p]);
+// Editing shows whoever played that round; otherwise whoever is still in
+const shown=()=>S.edit===null?active():S.names.flatMap((_,p)=>S.rounds[S.edit].cells[p]?[p]:[]);
+const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
+const show=n=>n<0?'−'+-n:n;
+function result(){
+  const t=S.names.map((_,p)=>S.out[p]?-1:total(p)),max=Math.max(...t);
+  if(!S.rounds.length||max<S.target)return{};
+  const top=t.flatMap((x,p)=>x===max?[p]:[]);
+  return top.length>1?{tie:top,max}:{winner:top[0],max};
+}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+
+function drawNames(){
+  $('names').innerHTML=S.names.map((n,i)=>`<div class="name-row"><input id="name${i}" data-i="${i}" maxlength="18" autocomplete="off" autocapitalize="words" enterkeyhint="next" aria-label="Player ${i+1}" placeholder="Player ${i+1}" value="${esc(n)}"><button type="button" data-rm="${i}" aria-label="Remove player ${i+1}" ${S.names.length<3?'disabled':''}>✕</button></div>`).join('');
+}
+function draw(){
+  const playing=S.phase==='game';
+  $('setup').hidden=playing;$('game').hidden=!playing;
+  if(!playing){$('foot').hidden=true;drawNames();$('target').value=S.target;$('warn').value=S.warn;return}
+  const res=result(),editing=S.edit!==null,won=res.winner!==undefined&&!editing;
+  $('title').textContent=won?'Game over':editing?`Edit round ${S.edit+1}`:`Round ${S.rounds.length+1}`;
+  $('win').hidden=!won;$('cards').hidden=won;$('foot').hidden=won;
+  $('cancel').hidden=!editing;$('save').textContent=editing?'Update round':`Save round ${S.rounds.length+1}`;
+  $('msg').textContent='';
+  if(won){
+    const rank=S.names.map((n,p)=>[n+(S.out[p]?' (left)':''),total(p)]).sort((a,b)=>b[1]-a[1]);
+    $('win').innerHTML=`<h1>${esc(S.names[res.winner])} wins!</h1><ol>${rank.map(([n,t])=>`<li>${esc(n)}: ${show(t)}</li>`).join('')}</ol><button id="again">Play again, same players</button>`;
+    $('again').onclick=()=>{Object.assign(S,{names:active().map(p=>S.names[p]),rounds:[],draft:blank(),edit:null,stash:null,out:{},start:{}});draw();store();scrollTo(0,0)};
+  }
+  $('cards').innerHTML=shown().map(p=>[S.names[p],p]).map(([n,p])=>`<div class="card" id="card${p}"><div class="top"><b>${esc(n)}</b><small id="proj${p}"></small><span class="num">${show(total(p,before()))}</span></div><div class="bar"><i></i></div><div class="ctl">
+<input id="score${p}" data-p="${p}" inputmode="numeric" autocomplete="off" placeholder="Score" aria-label="${esc(n)} round score">
+<button class="bad" data-a="bust" data-p="${p}">Bust</button><button data-a="15" data-p="${p}" aria-label="Flip 7: ${esc(n)} plus 15">+15</button><button class="bad" data-a="-15" data-p="${p}" aria-label="Flip 7: ${esc(n)} minus 15">−15</button></div></div>`).join('');
+  shown().forEach(p=>{$('score'+p).value=S.draft.cells[p]?.v??''});
+  $('history').hidden=!S.rounds.length;
+  $('table').innerHTML=`<tr><th>Round</th>${S.names.map((n,p)=>`<th>${esc(n)}${S.out[p]?' (left)':''}</th>`).join('')}</tr>`+S.rounds.map((r,i)=>`<tr><td><button data-edit="${i}" aria-label="Edit round ${i+1}">${i+1} ✎</button></td>${S.names.map((_,p)=>!r.cells[p]?'<td>–</td>':`<td>${r.cells[p]?.bust?'Bust':Math.max(0,parse(r.cells[p].v)??0)}${r.bonus?.p===p?` (${signed(r.bonus.n)})`:''}<small>${total(p,S.rounds.slice(0,i+1))}</small></td>`).join('')}</tr>`).join('');
+  live();
+}
+// Updates cards in place so typing never loses focus
+function live(){
+  const res=result(),out=[];
+  shown().forEach(p=>{
+    const n=S.names[p];
+    const c=S.draft.cells[p]||{},base=total(p,before()),next=total(p,after()),d=next-base,touched=c.bust||parse(c.v)!==null||S.draft.bonus?.p===p;
+    const card=$('card'+p),need=S.target-base;
+    card.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;b.setAttribute('aria-pressed',a==='bust'?!!c.bust:S.draft.bonus?.p===p&&S.draft.bonus.n===+a)});
+    $('score'+p).disabled=!!c.bust;
+    $('proj'+p).textContent=touched?`${signed(d)||0} → ${show(next)}`:'';
+    card.classList.toggle('near',next>=S.target-S.warn);
+    card.querySelector('.bar i').style.width=Math.max(0,Math.min(100,next/S.target*100))+'%';
+    if(S.out[p])return;
+    if(touched&&next>=S.target)out.push(`${n} would reach ${next} this round!`);
+    else if(!touched&&need>0&&need<=S.warn)out.push(`${n} needs ${need} to reach ${S.target}`);
+    else if(touched&&S.target-next<=S.warn)out.push(`${n} will be ${S.target-next} away from ${S.target}`);
+  });
+  if(res.tie&&S.edit===null)out.unshift(`${res.tie.map(p=>S.names[p]).join(' and ')} are tied at ${res.max}. Play another round!`);
+  const html=out.map(x=>`<p>${esc(x)}</p>`).join('');
+  if($('alerts').innerHTML!==html)$('alerts').innerHTML=html;
+  $('alerts').hidden=!out.length||(res.winner!==undefined&&S.edit===null);
+}
+
+$('names').oninput=e=>{S.names[e.target.dataset.i]=e.target.value;store()};
+$('names').onclick=e=>{const i=e.target.dataset.rm;if(i!==undefined&&S.names.length>2){S.names.splice(i,1);drawNames();store()}};
+$('add').onclick=()=>{S.names.push('');drawNames();$('name'+(S.names.length-1)).focus();store()};
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const names=S.names.map(n=>n.trim()).filter(Boolean),t=parse($('target').value),w=parse($('warn').value);
+  const bad=names.length<2?'Add at least two players.':new Set(names.map(n=>n.toLowerCase())).size<names.length?'Give each player a different name.':!(t>0)?'Points to win must be above zero.':!(w>=0)||w===null?'Warn within must be zero or more.':'';
+  $('err').textContent=bad;if(bad)return;
+  Object.assign(S,{phase:'game',names,target:t,warn:w,rounds:[],draft:blank(),edit:null,stash:null,out:{},start:{}});draw();store();scrollTo(0,0);
+};
+$('cards').oninput=e=>{
+  const p=+e.target.dataset.p,v=e.target.value.replace(/\D/g,'').slice(0,3);
+  if(v!==e.target.value)e.target.value=v;
+  S.draft.cells[p]={v,bust:false};$('msg').textContent='';live();store();
+};
+$('cards').onclick=e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const p=+b.dataset.p,a=b.dataset.a,c=S.draft.cells[p]??={v:'',bust:false},f=$('score'+p);
+  if(a==='bust'){c.bust=!c.bust;c.v='';f.value='';if(c.bust&&S.draft.bonus?.p===p&&S.draft.bonus.n>0)S.draft.bonus=null}
+  else{const n=+a,same=S.draft.bonus?.p===p&&S.draft.bonus.n===n;S.draft.bonus=same?null:{p,n};if(!same&&n>0)c.bust=false}
+  $('msg').textContent='';live();store();
+};
+$('save').onclick=()=>{
+  const miss=shown().find(p=>{const c=S.draft.cells[p];return !c||(!c.bust&&parse(c.v)===null)});
+  if(miss!==undefined){$('msg').textContent=`Enter a score for ${S.names[miss]}, or tap Bust.`;$('score'+miss).focus();return}
+  if(S.edit!==null){S.rounds[S.edit]=S.draft;S.draft=S.stash||blank();S.edit=S.stash=null}
+  else{S.rounds.push(S.draft);S.draft=blank()}
+  document.activeElement?.blur();draw();store();scrollTo(0,0);
+};
+$('cancel').onclick=()=>{S.draft=S.stash||blank();S.edit=S.stash=null;draw();store()};
+$('table').onclick=e=>{
+  const b=e.target.closest('[data-edit]');if(!b)return;
+  if(S.edit===null)S.stash=S.draft;
+  S.edit=+b.dataset.edit;S.draft=JSON.parse(JSON.stringify(S.rounds[S.edit]));draw();store();scrollTo(0,0);
+};
+$('menu').onclick=()=>{$('sure').hidden=true;$('people').hidden=S.edit!==null||result().winner!==undefined;$('jerr').textContent='';drawWho();$('undo').disabled=!S.rounds.length||S.edit!==null;$('dlg').showModal()};
+$('close').onclick=()=>$('dlg').close();
+// Undo puts the scores back in the entry boxes, ready to correct
+$('undo').onclick=()=>{S.draft=S.rounds.pop();for(const p in S.draft.cells)delete S.out[p];$('dlg').close();draw();store()};
+function drawWho(){
+  const few=active().length<3;
+  $('who').innerHTML=S.names.map((n,p)=>`<div class="who"><span>${esc(n)}: ${total(p)}</span><button data-who="${p}" aria-label="${S.out[p]?'Bring back':'Remove'} ${esc(n)}" ${!S.out[p]&&few?'disabled':''}>${S.out[p]?'Rejoin':'Leave'}</button></div>`).join('');
+}
+// Leaving keeps past scores in the table but takes the player out of new rounds and out of the running
+$('who').onclick=e=>{
+  const p=e.target.dataset.who;if(p===undefined)return;
+  if(S.out[p])delete S.out[p];
+  else{S.out[p]=true;delete S.draft.cells[p];if(S.draft.bonus?.p===+p)S.draft.bonus=null}
+  draw();drawWho();store();if(result().winner!==undefined)$('dlg').close();
+};
+$('join').onsubmit=e=>{
+  e.preventDefault();
+  const n=$('jname').value.trim(),pts=parse($('jpts').value);
+  const bad=!n?'Enter a name.':S.names.some(x=>x.toLowerCase()===n.toLowerCase())?'That name is already in this game.':pts===null||pts<0||pts>=S.target?`Start between 0 and ${S.target-1}.`:'';
+  $('jerr').textContent=bad;if(bad)return;
+  S.start[S.names.push(n)-1]=pts;$('jname').value='';$('jpts').value='0';$('dlg').close();draw();store();
+};
+$('fresh').onclick=()=>{$('sure').hidden=false};
+$('yes').onclick=()=>{Object.assign(S,{phase:'setup',names:active().map(p=>S.names[p]),rounds:[],draft:blank(),edit:null,stash:null,out:{},start:{}});$('dlg').close();draw();store()};
+$('target').oninput=$('warn').oninput=e=>{const v=parse(e.target.value);if(v!==null){S[e.target.id]=v;store()}};
+
+function start(d){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.names)Object.assign(S,s)}catch{}
+  if(d?.names)Object.assign(S,d);
+  draw();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+<script>navigator.serviceWorker?.register('sw.js')</script>
+</body>
+</html>
